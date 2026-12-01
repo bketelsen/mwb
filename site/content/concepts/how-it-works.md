@@ -34,7 +34,7 @@ v0.102.3101 holds #48769, #50480, and backports of #50883 and #51305.
 
 | PowerToys PR | Commit | Change | Why mwb needs no change |
 | --- | --- | --- | --- |
-| [#48769](https://github.com/microsoft/PowerToys/pull/48769) | `103d376` | Creates received files as the signed-in Windows user, and closes a new clipboard connection while another transfer is still active. | The receiver behavior changes, but the transfer format does not. mwb does not transfer files. |
+| [#48769](https://github.com/microsoft/PowerToys/pull/48769) | `103d376` | Creates received files as the signed-in Windows user. While a clipboard transfer is active, a new clipboard connection waits up to 3 seconds; if the transfer does not end in that time, PowerToys closes the new connection. | The receiver behavior changes, but the transfer format does not. mwb does not transfer files. |
 | [#50480](https://github.com/microsoft/PowerToys/pull/50480) | `da4c274` | Checks the caller of the local settings-sync pipe. | A local named pipe on Windows, not the network connection. |
 | [#50883](https://github.com/microsoft/PowerToys/pull/50883) | `e150110` | Replaces a .NET package reference. | Build dependencies only. |
 | [#50738](https://github.com/microsoft/PowerToys/pull/50738) | `85d7ed7` | Changes how settings load and reload. | Local settings. PowerToys still sends the machine matrix when it changes. |
@@ -48,5 +48,5 @@ v0.102.3101 holds #48769, #50480, and backports of #50883 and #51305.
 
 Two changes are visible to mwb users:
 
-- In service mode, PowerToys Settings shows the key only when PowerToys runs as administrator. Otherwise it shows `********` for a configured key, and an empty field when no key is configured. See [Configuration](../guides/configuration.md) for how to get the key.
-- When the PowerToys runtime key is blank, PowerToys opens no network socket for Mouse Without Borders. This happens when no key is configured, or when PowerToys cannot decrypt the stored key in the current service mode (for example, after a change to or from service mode). mwb can then log `connection failed` with `connection refused`. Complete the pairing setup in PowerToys. If the key changes, update `key` in the mwb configuration and restart mwb: mwb reads its key only at start.
+- In service mode, PowerToys Settings shows the key only when PowerToys runs as administrator. Otherwise it shows `********` when the stored key is in the encrypted form, and an empty field when it is not. `********` does not prove that PowerToys can load the key. See [Configuration](../guides/configuration.md) for how to get the key.
+- When the PowerToys runtime key is blank, PowerToys opens no network socket for Mouse Without Borders. This happens in service mode when no key is stored, and in either mode when PowerToys cannot load the stored key in the current mode (for example, after a change to or from service mode, or when the stored value is damaged). Outside service mode, PowerToys makes a new key when none is stored. mwb can then log `connection failed` with `connection refused`. Complete the pairing setup in PowerToys. If the key changes, update `key` in the mwb configuration and restart mwb: mwb reads its key only at start.

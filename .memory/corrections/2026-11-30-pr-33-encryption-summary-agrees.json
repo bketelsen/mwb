@@ -1,0 +1,7 @@
+{
+  "date": "2026-11-30",
+  "scope": "docs",
+  "correction": "Every summary of Encryption.cs names both checks (blank key on both stream paths, IsKeyValid refuses mwb-dpapi:) and says that the magic and PBKDF2 take the plaintext runtime key, the same in every file.",
+  "evidence": "bketelsen/mwb#33, cross-review of heads 5937443 and bcf95e6: AGENTS.md named only the empty-key guard while how-it-works.md named 2 checks",
+  "promoted_to": "AGENTS.md"
+}

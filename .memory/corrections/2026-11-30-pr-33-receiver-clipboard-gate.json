@@ -1,0 +1,7 @@
+{
+  "date": "2026-11-30",
+  "scope": "docs",
+  "correction": "PowerToys #48769 changes the receiver: a new clipboard connection waits up to 3 seconds for an active transfer and is closed on timeout; the transfer format does not change.",
+  "evidence": "bketelsen/mwb#33, cross-review of heads 5937443 and bcf95e6: the record said only local file handling changed, then that any overlap was refused; Clipboard.ExecuteClipboardReceive waits on ClipboardReceiveGate for 3000 ms",
+  "promoted_to": "AGENTS.md"
+}

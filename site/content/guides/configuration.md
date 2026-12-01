@@ -24,8 +24,8 @@ The value must match PowerToys.
 
 In service mode, PowerToys v0.102.3101 and later store the key encrypted.
 Settings then shows the key only when PowerToys runs as administrator.
-Otherwise it shows `********` for a configured key, and an empty field when no key is configured.
-If no key is configured, complete the pairing setup in PowerToys first.
+Otherwise it shows `********` when the stored key is in the encrypted form, and an empty field when it is not.
+If the field is empty, or mwb cannot connect, complete the pairing setup in PowerToys first.
 Do not copy `********`, or a value that starts with `mwb-dpapi:` from the PowerToys settings file: neither is the key.
 
 ## Settings
