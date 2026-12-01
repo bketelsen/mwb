@@ -1,7 +1,7 @@
 {
   "date": "2026-11-30",
   "scope": "docs",
-  "correction": "A blank runtime key, not an unusable key, keeps the PowerToys MWB socket closed: blank in service mode with no stored key, or when the stored key cannot load in the current mode; outside service mode PowerToys makes a key.",
-  "evidence": "bketelsen/mwb#33, cross-review of heads 5937443 and bcf95e6: the record said an empty or unusable key and a certain connection refused; Common.ReopenSockets checks IsNullOrWhiteSpace(Encryption.MyKey), and Settings.MyKey makes a key when not IsProtectedMode",
+  "correction": "A blank runtime key, not an unusable key, keeps the PowerToys MWB socket closed: blank in service mode with no stored key, or when the stored key cannot load in the current mode; outside service mode, PowerToys makes a key only when no key is stored.",
+  "evidence": "bketelsen/mwb#33, cross-review of heads 5937443, bcf95e6 and d76584a: the record said an empty or unusable key and a certain connection refused; Common.ReopenSockets checks IsNullOrWhiteSpace(Encryption.MyKey), and Settings.MyKey makes a key only when not IsProtectedMode and the stored value is empty",
   "promoted_to": "AGENTS.md"
 }

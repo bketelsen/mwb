@@ -46,7 +46,3 @@ v0.102.3101 holds #48769, #50480, and backports of #50883 and #51305.
 | [#51855](https://github.com/microsoft/PowerToys/pull/51855) | `13669b7` | Changes shared UI test code. | Tests only. |
 | [#51127](https://github.com/microsoft/PowerToys/pull/51127) | `f7bfb3d` | Uses name-to-IP rules from a policy when the user has none. | Windows uses these rules to find the address of a peer. The packets do not change. |
 
-Two changes are visible to mwb users:
-
-- In service mode, PowerToys Settings shows the key only when PowerToys runs as administrator. Otherwise it shows `********` when the stored key is in the encrypted form, and an empty field when it is not. `********` does not prove that PowerToys can load the key. See [Configuration](../guides/configuration.md) for how to get the key.
-- When the PowerToys runtime key is blank, PowerToys opens no network socket for Mouse Without Borders. This happens in service mode when no key is stored, and in either mode when PowerToys cannot load the stored key in the current mode (for example, after a change to or from service mode, or when the stored value is damaged). Outside service mode, PowerToys makes a new key when none is stored. mwb can then log `connection failed` with `connection refused`. Complete the pairing setup in PowerToys. If the key changes, update `key` in the mwb configuration and restart mwb: mwb reads its key only at start.
