@@ -1,0 +1,7 @@
+{
+  "date": "2026-11-30",
+  "scope": "docs",
+  "correction": "A PowerToys compatibility record states each PowerToys behavior with the exact condition and effect that the source at the tag shows, and AGENTS.md, site/content/concepts/how-it-works.md and internal/protocol/testdata/powertoys/README.md agree.",
+  "evidence": "bketelsen/mwb#33, cross-review of head 5937443: 5 blocking findings, among them the socket guard (it checks a blank runtime key, not a usable key), the Settings key display (********, or blank when no key) and an Encryption.cs summary that differed between files",
+  "promoted_to": "AGENTS.md"
+}

@@ -22,8 +22,10 @@ Replace the documentation address with the Windows machine's address.
 Copy the security key from **PowerToys > Mouse Without Borders > Security key**.
 The value must match PowerToys.
 
-In service mode, PowerToys v0.102.3101 and later store the key encrypted, and Settings shows `********` in place of the key.
-To see the key, run PowerToys as administrator.
+In service mode, PowerToys v0.102.3101 and later store the key encrypted.
+Settings then shows the key only when PowerToys runs as administrator.
+Otherwise it shows `********` for a configured key, and an empty field when no key is configured.
+If no key is configured, complete the pairing setup in PowerToys first.
 Do not copy `********`, or a value that starts with `mwb-dpapi:` from the PowerToys settings file: neither is the key.
 
 ## Settings

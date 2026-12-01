@@ -17,9 +17,11 @@ All copies come from Microsoft's MIT-licensed
   PR #49600: the header scheme with 100,000 iterations.
 
 `Encryption.cs` at PowerToys v0.102.3101 and v0.103.3151 (the same file in
-both) adds only an empty-key guard and a key validity check to the
-header-100k source (PR #51305). The key derivation and the stream code do not
-change, so these vectors still apply.
+both) adds 2 checks to the header-100k source (PR #51305): both stream paths
+refuse a blank key, and `IsKeyValid` refuses a value that starts with
+`mwb-dpapi:`. PowerToys still computes the magic and the PBKDF2 output from
+the plaintext runtime key, with the same algorithms and stream format, so
+these vectors still apply.
 
 The copied algorithms retain `Rfc2898DeriveBytes.Pbkdf2`, SHA-512,
 AES-256-CBC, `PaddingMode.Zeros`, and the write-mode `CryptoStream`.
