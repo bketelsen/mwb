@@ -57,6 +57,9 @@ docs/               engineering docs: adr/, design/, specs/, plans/
 - After handshake, must send HeartbeatEx (type 51) with `Des=255` (ID.ALL) to trigger `AddToMachinePool()` on the server
 - Must respond to Hi (type 2) with Hello (type 3) for device discovery
 - Heartbeat responses must include the local machine name (not the remote's)
+- Last checked against PowerToys v0.102.3101 (`e84973c4`) and v0.103.3151 (`2d817b0a`) on 2026-11-30: no wire change since `a64c400b` (#49600). The record, with each reviewed commit, is in `site/content/concepts/how-it-works.md` ("PowerToys compatibility"). At each PowerToys release, diff `src/modules/MouseWithoutBorders` from the last checked commit, and look for changes to `Encryption.cs`, the packet types and layout, the handshake, the heartbeat, the machine pool, the key derivation, the key format and the ports.
+  - Not on the wire (PowerToys PR numbers): #51305 stores the key DPAPI-encrypted at rest in service mode, but the runtime key, its 24-bit magic and the PBKDF2 input stay the plaintext key (`Encryption.cs` only adds an empty-key guard); #51127 changes Windows-side name-to-IP rules; #51511, #50480 and #48769 change local IPC, the clipboard helper and received files; #50738 changes the settings reload; #50883 changes package references; #51041 adds a session policy for UI-test builds; #51646, #51647, #51648, #51778 and #51855 change UI tests only.
+  - Seen by users: with an empty or unusable key, PowerToys opens no socket (connection refused), and in service mode PowerToys Settings shows `********` for the key unless PowerToys runs as administrator.
 
 ## System requirements
 

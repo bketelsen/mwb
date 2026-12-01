@@ -16,6 +16,11 @@ All copies come from Microsoft's MIT-licensed
 - [Header-100k, a64c400b7ec7668a84844fe3b95626db46eb6bcb](https://github.com/microsoft/PowerToys/blob/a64c400b7ec7668a84844fe3b95626db46eb6bcb/src/modules/MouseWithoutBorders/App/Core/Encryption.cs),
   PR #49600: the header scheme with 100,000 iterations.
 
+`Encryption.cs` at PowerToys v0.102.3101 and v0.103.3151 (the same file in
+both) adds only an empty-key guard and a key validity check to the
+header-100k source (PR #51305). The key derivation and the stream code do not
+change, so these vectors still apply.
+
 The copied algorithms retain `Rfc2898DeriveBytes.Pbkdf2`, SHA-512,
 AES-256-CBC, `PaddingMode.Zeros`, and the write-mode `CryptoStream`.
 Only the key and iteration count are parameters, and a fixed header replaces
