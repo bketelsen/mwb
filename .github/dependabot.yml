@@ -1,6 +1,6 @@
 # 1 version-update PR per run, monthly (frostyard/core ADR-0075, ADR-0089).
-# Security updates stay ungrouped and immediate; the schedule does not apply
-# to them, and the repository setting dependabot_security_updates stays on.
+# This schedule applies only to version updates. Security updates are
+# controlled separately in the repository settings and stay ungrouped here.
 version: 2
 updates:
   - package-ecosystem: gomod
