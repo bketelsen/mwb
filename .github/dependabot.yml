@@ -1,18 +1,19 @@
-# 1 version-update PR per run (frostyard/core ADR-0075).
-# Security updates stay ungrouped.
+# 1 version-update PR per run, monthly (frostyard/core ADR-0075, ADR-0089).
+# This schedule applies only to version updates. Security updates are
+# controlled separately in the repository settings and stay ungrouped here.
 version: 2
 updates:
   - package-ecosystem: gomod
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       go-dependencies:
         patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       github-actions:
         patterns: ["*"]
