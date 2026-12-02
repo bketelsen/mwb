@@ -54,29 +54,17 @@ func (h *Handler) handleMouse(pkt *protocol.Packet) {
 	case protocol.WM_MOUSEMOVE:
 		err = h.Mouse.MoveTo(md.X, md.Y)
 	case protocol.WM_LBUTTONDOWN:
-		if err = h.Mouse.MoveTo(md.X, md.Y); err == nil {
-			err = h.Mouse.ButtonDown(input.BTN_LEFT)
-		}
+		err = h.clickAt(md.X, md.Y, input.BTN_LEFT, true)
 	case protocol.WM_LBUTTONUP:
-		if err = h.Mouse.MoveTo(md.X, md.Y); err == nil {
-			err = h.Mouse.ButtonUp(input.BTN_LEFT)
-		}
+		err = h.clickAt(md.X, md.Y, input.BTN_LEFT, false)
 	case protocol.WM_RBUTTONDOWN:
-		if err = h.Mouse.MoveTo(md.X, md.Y); err == nil {
-			err = h.Mouse.ButtonDown(input.BTN_RIGHT)
-		}
+		err = h.clickAt(md.X, md.Y, input.BTN_RIGHT, true)
 	case protocol.WM_RBUTTONUP:
-		if err = h.Mouse.MoveTo(md.X, md.Y); err == nil {
-			err = h.Mouse.ButtonUp(input.BTN_RIGHT)
-		}
+		err = h.clickAt(md.X, md.Y, input.BTN_RIGHT, false)
 	case protocol.WM_MBUTTONDOWN:
-		if err = h.Mouse.MoveTo(md.X, md.Y); err == nil {
-			err = h.Mouse.ButtonDown(input.BTN_MIDDLE)
-		}
+		err = h.clickAt(md.X, md.Y, input.BTN_MIDDLE, true)
 	case protocol.WM_MBUTTONUP:
-		if err = h.Mouse.MoveTo(md.X, md.Y); err == nil {
-			err = h.Mouse.ButtonUp(input.BTN_MIDDLE)
-		}
+		err = h.clickAt(md.X, md.Y, input.BTN_MIDDLE, false)
 	case protocol.WM_MOUSEWHEEL:
 		delta := md.WheelDelta / 120
 		if delta == 0 && md.WheelDelta > 0 {
@@ -92,6 +80,18 @@ func (h *Handler) handleMouse(pkt *protocol.Packet) {
 	if err != nil {
 		slog.Error("mouse input error", "err", err)
 	}
+}
+
+// clickAt moves the cursor to the point and then presses or releases the
+// button. A failed move returns its error, and the click is skipped.
+func (h *Handler) clickAt(x, y int32, button uint16, press bool) error {
+	if err := h.Mouse.MoveTo(x, y); err != nil {
+		return err
+	}
+	if press {
+		return h.Mouse.ButtonDown(button)
+	}
+	return h.Mouse.ButtonUp(button)
 }
 
 func (h *Handler) handleKeyboard(pkt *protocol.Packet) {
