@@ -2,6 +2,8 @@
 package network
 
 import (
+	"errors"
+	"fmt"
 	"math"
 	"testing"
 
@@ -238,5 +240,111 @@ func TestHandleMiddleButton(t *testing.T) {
 	h.HandlePacket(pkt)
 	if len(mock.ButtonDowns) != 1 || mock.ButtonDowns[0] != input.BTN_MIDDLE {
 		t.Errorf("expected BTN_MIDDLE down, got %v", mock.ButtonDowns)
+	}
+}
+
+// orderedDevice records each mouse and keyboard call in the order it arrives,
+// and can fail a move, so a test can see whether a button call follows it.
+type orderedDevice struct {
+	events  []string
+	moveErr error
+}
+
+func (d *orderedDevice) MoveTo(x, y int32) error {
+	d.events = append(d.events, fmt.Sprintf("move(%d,%d)", x, y))
+	return d.moveErr
+}
+
+func (d *orderedDevice) ButtonDown(button uint16) error {
+	d.events = append(d.events, fmt.Sprintf("down(%d)", button))
+	return nil
+}
+
+func (d *orderedDevice) ButtonUp(button uint16) error {
+	d.events = append(d.events, fmt.Sprintf("up(%d)", button))
+	return nil
+}
+
+func (d *orderedDevice) Wheel(delta int32) error {
+	d.events = append(d.events, fmt.Sprintf("wheel(%d)", delta))
+	return nil
+}
+
+func (d *orderedDevice) KeyDown(code uint16) error {
+	d.events = append(d.events, fmt.Sprintf("keydown(%d)", code))
+	return nil
+}
+
+func (d *orderedDevice) KeyUp(code uint16) error {
+	d.events = append(d.events, fmt.Sprintf("keyup(%d)", code))
+	return nil
+}
+
+// mouseButtonCases are the six button messages and the call each must make.
+func mouseButtonCases() []struct {
+	name  string
+	flags int32
+	want  string
+} {
+	return []struct {
+		name  string
+		flags int32
+		want  string
+	}{
+		{"left down", protocol.WM_LBUTTONDOWN, fmt.Sprintf("down(%d)", input.BTN_LEFT)},
+		{"left up", protocol.WM_LBUTTONUP, fmt.Sprintf("up(%d)", input.BTN_LEFT)},
+		{"right down", protocol.WM_RBUTTONDOWN, fmt.Sprintf("down(%d)", input.BTN_RIGHT)},
+		{"right up", protocol.WM_RBUTTONUP, fmt.Sprintf("up(%d)", input.BTN_RIGHT)},
+		{"middle down", protocol.WM_MBUTTONDOWN, fmt.Sprintf("down(%d)", input.BTN_MIDDLE)},
+		{"middle up", protocol.WM_MBUTTONUP, fmt.Sprintf("up(%d)", input.BTN_MIDDLE)},
+	}
+}
+
+// A button message moves the cursor once, to the clamped point, and only then
+// presses or releases its button.
+func TestHandleMouseButtonMovesFirstToClampedPoint(t *testing.T) {
+	for _, tc := range mouseButtonCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			device := &orderedDevice{}
+			h := &Handler{Mouse: device, Keyboard: device}
+
+			pkt := &protocol.Packet{Type: protocol.Mouse}
+			pkt.Mouse.X = -5
+			pkt.Mouse.Y = 70000
+			pkt.Mouse.DwFlags = tc.flags
+
+			h.HandlePacket(pkt)
+
+			want := []string{"move(0,65535)", tc.want}
+			if len(device.events) != len(want) {
+				t.Fatalf("events = %v, want %v", device.events, want)
+			}
+			for i := range want {
+				if device.events[i] != want[i] {
+					t.Fatalf("events = %v, want %v", device.events, want)
+				}
+			}
+		})
+	}
+}
+
+// A failed move logs the error and skips the button, for every button message.
+func TestHandleMouseButtonMoveFailureSkipsTheButton(t *testing.T) {
+	for _, tc := range mouseButtonCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			device := &orderedDevice{moveErr: errors.New("inject failed")}
+			h := &Handler{Mouse: device, Keyboard: device}
+
+			pkt := &protocol.Packet{Type: protocol.Mouse}
+			pkt.Mouse.X = 10
+			pkt.Mouse.Y = 20
+			pkt.Mouse.DwFlags = tc.flags
+
+			h.HandlePacket(pkt)
+
+			if len(device.events) != 1 || device.events[0] != "move(10,20)" {
+				t.Fatalf("events = %v, want only the move", device.events)
+			}
+		})
 	}
 }
