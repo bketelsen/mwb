@@ -98,22 +98,23 @@ When the client appears, drag it to the position you want in the device layout.
 ## If the connection is refused or the key does not load
 
 mwb reads `key` from its configuration when it starts and uses that value for the handshake.
-A refused TCP connection means nothing is listening at the address mwb dialed, so check the endpoint before the key.
+A refused TCP connection can be a network rejection as well as a closed port, so check the endpoint before the key.
 
-1. Check the endpoint. `host` must be the Windows machine's address, and `port` is the base port, not the message port: mwb connects to `port + 1` (15101 by default).
-   A wrong host or base port also produces a failed connection. If a different service listens on the message port, the TCP connection succeeds and mwb fails later in the handshake instead.
-2. Check that PowerToys has a runtime key it can use. In service mode, PowerToys opens no Mouse Without Borders socket when its runtime key is blank, so mwb logs `connection failed` with a refused connection even when the host and base port are correct.
+1. Check the endpoint first. `host` must be the Windows machine's address, and `port` is the base port, not the message port: mwb connects to `port + 1` (15101 by default).
+   A wrong host or base port, or a network path that rejects the connection, also produces a failed connection. If a different service listens on the message port, the TCP connection succeeds and mwb fails later in the handshake instead.
+2. Check that PowerToys has a runtime key it can use. Whenever the runtime key is blank, PowerToys opens no Mouse Without Borders socket, so a connection attempt can be refused even when the host and base port are correct. mwb can log `connection failed` with a refused connection in that case; the log is a possible symptom, not proof of the cause.
 
 PowerToys leaves the runtime key blank in these conditions:
 
 - Service mode with no stored key. Protected mode does not create a key, so there is nothing to load.
 - Either mode with a stored value that cannot be read in the current mode: after a change between service mode and non-service mode, or when the stored value is damaged. The runtime key stays empty, even though a value is still stored.
-- Outside service mode, PowerToys creates a new random key only when no key is stored. It then has a key, but not the key in mwb's configuration, so the TCP connection succeeds and the handshake fails.
+
+Outside service mode, PowerToys generates a new key when none is stored. That key is not the value already in mwb's configuration, so after a key change mwb needs the matching value; a new key does not by itself make the connection succeed.
 
 To read the key in PowerToys Settings:
 
 - In service mode, a non-elevated Settings shows `********` when the stored value starts with `mwb-dpapi:`, and an empty field otherwise.
-  `********` only means a stored encrypted value is present. It does not verify that PowerToys can load the key, and it is not the key. Never copy `********` or a `mwb-dpapi:` value into `key`.
+  `********` only means the stored value has that prefix. It does not mean a valid encrypted value exists or that PowerToys can load the key, and it is not the key. Never copy `********` or a `mwb-dpapi:` value into `key`.
 - Run PowerToys Settings elevated (as administrator) in service mode to read the plaintext key when it is available.
   If loading fails, elevated Settings cannot show it either; generate a new key in PowerToys Settings, then set the same value in mwb's configuration.
 
