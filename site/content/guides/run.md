@@ -106,7 +106,7 @@ A refused TCP connection can be a network rejection as well as a closed port, so
 
 PowerToys leaves the runtime key blank in these conditions:
 
-- Service mode with no stored key. Protected mode does not create a key, so there is nothing to load.
+- Service mode with no stored key. Service mode does not create a key, so there is nothing to load.
 - Either mode with a stored value that cannot be read in the current mode: after a change between service mode and non-service mode, or when the stored value is damaged. The runtime key stays empty, even though a value is still stored.
 
 Outside service mode, PowerToys generates a new key when none is stored. That key is not the value already in mwb's configuration, so after a key change mwb needs the matching value; a new key does not by itself make the connection succeed.
@@ -117,8 +117,20 @@ To read the key in PowerToys Settings:
   `********` only means the stored value has that prefix. It does not mean a valid encrypted value exists or that PowerToys can load the key, and it is not the key. Never copy `********` or a `mwb-dpapi:` value into `key`.
 - Run PowerToys Settings elevated (as administrator) in service mode to read the plaintext key when it is available.
   If loading fails, elevated Settings cannot show it either; generate a new key in PowerToys Settings, then set the same value in mwb's configuration.
+- If you switch out of service mode while an unreadable stored value remains, normal (non-elevated) PowerToys Settings can generate a new key, which replaces the stored value.
+  In service mode, generating a key requires elevated Settings.
 
-After you update `key`, follow the [configuration instructions](configuration.md) and restart mwb with the [Linux systemd](#linux-systemd-user-service) or [macOS LaunchAgent](#macos-launchagent) steps above, or rerun the manual command.
+Generating a new key replaces it for every machine that shares it.
+Update every connected PowerToys machine and every mwb client to the same value; a peer with a different key is rejected in the handshake.
+
+After you update `key`, restart mwb so it reads the new value.
+mwb uses the key it loaded at startup and does not reload its configuration during retries.
+
+- Linux systemd user service: `systemctl --user restart mwb`. `enable --now` only starts an inactive unit; it does not restart a running one.
+- macOS LaunchAgent: `launchctl unload ~/Library/LaunchAgents/com.mwb.agent.plist`, then `launchctl load ~/Library/LaunchAgents/com.mwb.agent.plist`.
+- Manual run: stop it with Ctrl+C, then run `mwb` again.
+
+Follow the [configuration instructions](configuration.md) for the file and key format.
 Restarting mwb does not make PowerToys open its socket: PowerToys must also hold a key it can load.
 
 If input devices cannot be created, check [Linux uinput access](../getting-started/linux.md) or [macOS Accessibility permission](../getting-started/macos.md).
