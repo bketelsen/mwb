@@ -103,8 +103,12 @@ Every external action in `.github/workflows` is pinned to a full commit SHA
 with a `# vX.Y.Z` comment, each workflow has top-level `permissions: {}`, and
 each checkout sets `persist-credentials: false` (frostyard/core ADR-0021). A
 call of a frostyard/core reusable workflow is pinned to a core commit SHA with
-a comment that names its source. Dependabot (`.github/dependabot.yml`) opens
-at most 1 grouped version-update PR for each ecosystem and run (ADR-0075).
+a comment that names its source. Dependabot (`.github/dependabot.yml`) runs
+monthly with 1 entry per ecosystem (Go modules, GitHub Actions) and groups
+version updates into at most 1 PR per ecosystem and run
+([ADR-0089](https://github.com/frostyard/core/blob/main/docs/adr/0089-run-dependabot-version-updates-monthly-in-one-entry-per-ecosystem.md),
+grouping per ADR-0075). Security updates are controlled separately in the
+repository settings.
 
 ## Security and risk paths
 
