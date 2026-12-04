@@ -361,7 +361,9 @@ func wantSingleError(t *testing.T, rec *errorRecorder, msg string, wantErr error
 			continue
 		}
 		got, isErr := v.Any().(error)
-		if !isErr || !errors.Is(got, wantErr) {
+		// Exact identity with the sentinel: a wrapped or look-alike error
+		// must not pass, so compare the error objects themselves.
+		if !isErr || got != wantErr {
 			t.Errorf(`error record "err" = %v, want %v`, v.Any(), wantErr)
 		}
 	}
