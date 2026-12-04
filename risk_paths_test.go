@@ -2,7 +2,9 @@ package mwb_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -132,7 +134,7 @@ var riskRequired = []string{
 	".github/risk-paths.json",
 	".github/workflows/release.yml",
 	".github/workflows/ci.yml",
-	".github/workflows/pr-triage.yml",
+	".github/workflows/risk-paths.yml",
 	".github/dependabot.yml",
 	"Makefile",
 	".golangci.yml",
@@ -316,6 +318,25 @@ func TestRiskPathsCoverMarkerFiles(t *testing.T) {
 		}
 	}
 	t.Logf("scanned %d files; skipped %d instruction aliases; checked %d marker files", checked, aliases, len(hits))
+}
+
+// The Actions policies allow pull_request_target for the canonical caller path
+// only (frostyard/core docs/design/pull-request-target-policy.md); GitHub
+// blocks that event elsewhere by default in a public repository. Core owns the
+// general scan of the workflows, so this guards the path contract alone.
+const canonicalCallerPath = ".github/workflows/risk-paths.yml"
+
+func TestCanonicalCallerPath(t *testing.T) {
+	if data, err := os.ReadFile(canonicalCallerPath); err != nil {
+		t.Fatalf("canonical PR triage caller %s is missing: %v", canonicalCallerPath, err)
+	} else if len(data) == 0 {
+		t.Fatalf("canonical PR triage caller %s is empty", canonicalCallerPath)
+	}
+	if _, err := os.Stat(".github/workflows/pr-triage.yml"); err == nil {
+		t.Errorf("the retired caller .github/workflows/pr-triage.yml exists; the caller is now %s", canonicalCallerPath)
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("stat the retired caller .github/workflows/pr-triage.yml: %v", err)
+	}
 }
 
 func TestRiskPathsNegativeControl(t *testing.T) {

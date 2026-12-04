@@ -115,7 +115,7 @@ at most 1 grouped version-update PR for each ecosystem and run (ADR-0075).
   `docs/specs/risk-paths.md` (section B) and a colon. `risk_paths_test.go`
   checks the categories and the coverage. A new privileged file gets an entry
   in the same change.
-- `.github/workflows/pr-triage.yml` calls core's `pr-triage.yml`: it adds a
+- `.github/workflows/risk-paths.yml` calls core's `pr-triage.yml`: it adds a
   level label (`level:L1` to `level:L4`) and `risk:high` for L1 and L2
   (ADR-0068, ADR-0078), and removes `ready-for-human` when the head moves
   (ADR-0077). Never remove `risk:high` or a level label to make a pull request
