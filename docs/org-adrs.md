@@ -30,6 +30,7 @@ or baseline item is already configured.
 - [ADR-0081 — Store each correction in a file of its own](https://github.com/frostyard/core/blob/main/docs/adr/0081-store-each-correction-in-a-file-of-its-own.md) — each correction is a canonical JSON file in [`.memory/corrections/`](../.memory/README.md), never removed or rewritten except to fill an empty `promoted_to` once.
 - [ADR-0083 — Run the CI gate locally as make ci](https://github.com/frostyard/core/blob/main/docs/adr/0083-run-the-ci-gate-locally-as-make-ci.md) — run `make ci` before a push; local CI must include PR checks except checks that need network access or credentials when they run.
 - [ADR-0084 — Accept a tool's own site or a frostyard.org guide as its docs home](https://github.com/frostyard/core/blob/main/docs/adr/0084-accept-a-tools-own-site-or-a-frostyard-org-guide-as-its-docs-home.md) — mwb chooses its [own user site](https://bketelsen.github.io/mwb/), linked from the root README.
+- [ADR-0089 — Run Dependabot version updates monthly in one entry per ecosystem](https://github.com/frostyard/core/blob/main/docs/adr/0089-run-dependabot-version-updates-monthly-in-one-entry-per-ecosystem.md) — version updates run monthly, 1 entry per ecosystem, grouped into at most 1 PR per run; security updates are controlled separately in the repository settings.
 
 ## Not applicable
 
