@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -132,7 +133,7 @@ var riskRequired = []string{
 	".github/risk-paths.json",
 	".github/workflows/release.yml",
 	".github/workflows/ci.yml",
-	".github/workflows/pr-triage.yml",
+	".github/workflows/risk-paths.yml",
 	".github/dependabot.yml",
 	"Makefile",
 	".golangci.yml",
@@ -316,6 +317,151 @@ func TestRiskPathsCoverMarkerFiles(t *testing.T) {
 		}
 	}
 	t.Logf("scanned %d files; skipped %d instruction aliases; checked %d marker files", checked, aliases, len(hits))
+}
+
+// pullRequestTargetCaller is the 1 workflow file that may run on
+// pull_request_target: core's PR triage caller. GitHub blocks that event by
+// default in a public repository from 2026-12-02, and the organization and
+// repository Actions policies allow it for this path only (frostyard/core
+// docs/design/pull-request-target-policy.md). Any other workflow on that event
+// makes a blocked run with no job and no check run.
+const pullRequestTargetCaller = ".github/workflows/risk-paths.yml"
+
+// workflowEvents returns the event names of a workflow's top-level `on:` key,
+// in the scalar, flow-sequence, block-sequence and mapping shapes GitHub
+// accepts. It reads the lines after the key, so a comment or a step script that
+// holds an event name is not a trigger.
+func workflowEvents(data []byte) []string {
+	var events []string
+	inOn := false
+	for _, raw := range strings.Split(string(data), "\n") {
+		line := strings.TrimRight(raw, "\r")
+		trimmed := strings.TrimSpace(line)
+		indented := strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t")
+		if !indented {
+			inOn = false
+			if trimmed == "" || strings.HasPrefix(trimmed, "#") || strings.HasPrefix(trimmed, "---") {
+				continue
+			}
+			key, value, ok := strings.Cut(trimmed, ":")
+			if !ok || strings.Trim(strings.TrimSpace(key), `"'`) != "on" {
+				continue
+			}
+			value = strings.TrimSpace(value)
+			if i := strings.Index(value, "#"); i >= 0 {
+				value = strings.TrimSpace(value[:i])
+			}
+			if value == "" {
+				inOn = true
+				continue
+			}
+			// A scalar or a flow sequence on the key's own line.
+			for _, event := range strings.FieldsFunc(value, func(r rune) bool {
+				return r == '[' || r == ']' || r == ',' || r == ' '
+			}) {
+				events = append(events, strings.Trim(event, `"'`))
+			}
+			continue
+		}
+		if !inOn || trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		// A mapping key or a block-sequence item under `on:`.
+		item := strings.TrimPrefix(strings.TrimPrefix(trimmed, "-"), " ")
+		item = strings.TrimSpace(item)
+		if key, _, ok := strings.Cut(item, ":"); ok {
+			item = key
+		}
+		if event := strings.Trim(strings.TrimSpace(item), `"'`); event != "" {
+			events = append(events, event)
+		}
+	}
+	return events
+}
+
+// TestWorkflowEvents covers each `on:` shape and the negative controls of the
+// caller guard below.
+func TestWorkflowEvents(t *testing.T) {
+	cases := []struct {
+		name string
+		yaml string
+		want bool
+	}{
+		{"scalar", "on: pull_request_target\n", true},
+		{"flow sequence", "on: [push, pull_request_target]\n", true},
+		{"block sequence", "on:\n  - push\n  - pull_request_target\n", true},
+		{"mapping", "on:\n  pull_request_target:\n    types: [labeled]\n", true},
+		{"quoted key", "\"on\":\n  'pull_request_target': {}\n", true},
+		{"comment only", "# pull_request_target is not used\non:\n  pull_request:\n", false},
+		{"step script", "on: push\njobs:\n  a:\n    steps:\n      - run: |\n          echo pull_request_target\n", false},
+		{"other event", "on:\n  pull_request:\n    types: [labeled]\n", false},
+		{"empty file", "", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := slices.Contains(workflowEvents([]byte(tc.yaml)), "pull_request_target"); got != tc.want {
+				t.Errorf("pull_request_target found = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestPullRequestTargetCaller fails when a workflow other than the canonical
+// PR triage caller runs on pull_request_target, and when the caller is not the
+// path that the Actions policies target. Move such a workflow to
+// pull_request, or give it its own policy with the same review as the caller's.
+func TestPullRequestTargetCaller(t *testing.T) {
+	workflows, err := filepath.Glob(".github/workflows/*.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(workflows) == 0 {
+		t.Fatal("no workflows found under .github/workflows")
+	}
+	callerFound := false
+	for _, file := range workflows {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatalf("read %s: %v", file, err)
+		}
+		if !slices.Contains(workflowEvents(data), "pull_request_target") {
+			continue
+		}
+		if file != pullRequestTargetCaller {
+			t.Errorf("%s runs on pull_request_target; only %s may (frostyard/core docs/design/pull-request-target-policy.md)", file, pullRequestTargetCaller)
+			continue
+		}
+		callerFound = true
+	}
+	if !callerFound {
+		t.Fatalf("canonical PR triage caller %s is missing or does not run on pull_request_target; update the Actions policy with any rename", pullRequestTargetCaller)
+	}
+
+	data, err := os.ReadFile(pullRequestTargetCaller)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caller := string(data)
+	for _, want := range []struct{ name, text string }{
+		{"workflow name", "\nname: PR triage\n"},
+		{"no workflow permissions", "\npermissions: {}\n"},
+		{"job id", "\n  pr-triage:\n"},
+		{"contents read", "      contents: read\n"},
+		{"pull-requests write", "      pull-requests: write\n"},
+		{"activity types", "types: [opened, synchronize, reopened, edited, labeled]\n"},
+	} {
+		if !strings.Contains(caller, want.text) {
+			t.Errorf("%s: missing %s (%q)", pullRequestTargetCaller, want.name, want.text)
+		}
+	}
+	if !regexp.MustCompile(`frostyard/core/\.github/workflows/pr-triage\.yml@[0-9a-f]{40}`).MatchString(caller) {
+		t.Errorf("%s: no full-SHA pin of core's pr-triage.yml", pullRequestTargetCaller)
+	}
+	for _, forbidden := range []string{"actions/checkout", "pull_request:"} {
+		if strings.Contains(caller, forbidden) {
+			t.Errorf("%s: must not contain %q: the caller checks out no PR code", pullRequestTargetCaller, forbidden)
+		}
+	}
 }
 
 func TestRiskPathsNegativeControl(t *testing.T) {
