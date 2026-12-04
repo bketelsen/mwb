@@ -1,0 +1,228 @@
+//go:build linux
+
+package input
+
+import (
+	"bytes"
+	"encoding/binary"
+	"encoding/hex"
+	"os"
+	"testing"
+)
+
+// newEventSink returns a VirtualMouse or VirtualKeyboard whose writes go to a
+// regular temporary file instead of /dev/uinput, plus the file path used to
+// read the injected bytes back.
+func newEventSink(t *testing.T) (*os.File, string) {
+	t.Helper()
+	f, err := os.CreateTemp(t.TempDir(), "uinput-events")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = f.Close() })
+	return f, f.Name()
+}
+
+func readEventBytes(t *testing.T, path string) []byte {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+func decodeEvents(t *testing.T, raw []byte) []inputEvent {
+	t.Helper()
+	if len(raw)%eventSize != 0 {
+		t.Fatalf("event stream is %d bytes, not a multiple of %d", len(raw), eventSize)
+	}
+	events := make([]inputEvent, 0, len(raw)/eventSize)
+	for off := 0; off < len(raw); off += eventSize {
+		var ev inputEvent
+		if err := binary.Read(bytes.NewReader(raw[off:off+eventSize]), binary.LittleEndian, &ev); err != nil {
+			t.Fatalf("decode event at byte %d: %v", off, err)
+		}
+		events = append(events, ev)
+	}
+	return events
+}
+
+// eventSize is the on-the-wire size of struct input_event: two 64-bit
+// timestamps plus type, code and value.
+const eventSize = 24
+
+func TestMouseButtonEvents(t *testing.T) {
+	tests := []struct {
+		name string
+		call func(*VirtualMouse) error
+		code uint16
+		val  int32
+	}{
+		{"down left", func(m *VirtualMouse) error { return m.ButtonDown(BTN_LEFT) }, BTN_LEFT, 1},
+		{"down right", func(m *VirtualMouse) error { return m.ButtonDown(BTN_RIGHT) }, BTN_RIGHT, 1},
+		{"down middle", func(m *VirtualMouse) error { return m.ButtonDown(BTN_MIDDLE) }, BTN_MIDDLE, 1},
+		{"up left", func(m *VirtualMouse) error { return m.ButtonUp(BTN_LEFT) }, BTN_LEFT, 0},
+		{"up right", func(m *VirtualMouse) error { return m.ButtonUp(BTN_RIGHT) }, BTN_RIGHT, 0},
+		{"up middle", func(m *VirtualMouse) error { return m.ButtonUp(BTN_MIDDLE) }, BTN_MIDDLE, 0},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			f, path := newEventSink(t)
+			m := &VirtualMouse{fd: f}
+			if err := tc.call(m); err != nil {
+				t.Fatalf("call: %v", err)
+			}
+
+			events := decodeEvents(t, readEventBytes(t, path))
+			if len(events) != 2 {
+				t.Fatalf("got %d events, want 2", len(events))
+			}
+			if events[0].Type != evKey || events[0].Code != tc.code || events[0].Value != tc.val {
+				t.Errorf("event 0 = {type %#x, code %#x, value %d}, want {type %#x, code %#x, value %d}",
+					events[0].Type, events[0].Code, events[0].Value, evKey, tc.code, tc.val)
+			}
+			if events[1].Type != evSyn || events[1].Code != 0 || events[1].Value != 0 {
+				t.Errorf("event 1 = {type %#x, code %#x, value %d}, want one EV_SYN sync",
+					events[1].Type, events[1].Code, events[1].Value)
+			}
+		})
+	}
+}
+
+func TestMouseButtonDownExactBytes(t *testing.T) {
+	f, path := newEventSink(t)
+	m := &VirtualMouse{fd: f}
+	if err := m.ButtonDown(BTN_LEFT); err != nil {
+		t.Fatalf("ButtonDown: %v", err)
+	}
+
+	// 24-byte struct input_event in little endian: zeroed Sec/Usec,
+	// type EV_KEY (1), code BTN_LEFT (0x110), value 1, then one
+	// EV_SYN (0) with code and value 0.
+	want := "000000000000000000000000000000000100100101000000" +
+		"000000000000000000000000000000000000000000000000"
+	got := hex.EncodeToString(readEventBytes(t, path))
+	if got != want {
+		t.Errorf("bytes = %s, want %s", got, want)
+	}
+}
+
+func TestMouseWheelEvents(t *testing.T) {
+	tests := []struct {
+		name  string
+		delta int32
+	}{
+		{"up", 1},
+		{"down", -1},
+		{"multi up", 5},
+		{"multi down", -7},
+		{"zero", 0},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			f, path := newEventSink(t)
+			m := &VirtualMouse{fd: f}
+			if err := m.Wheel(tc.delta); err != nil {
+				t.Fatalf("Wheel(%d): %v", tc.delta, err)
+			}
+
+			events := decodeEvents(t, readEventBytes(t, path))
+			if len(events) != 2 {
+				t.Fatalf("got %d events, want 2", len(events))
+			}
+			if events[0].Type != evRel || events[0].Code != relWheel || events[0].Value != tc.delta {
+				t.Errorf("event 0 = {type %#x, code %#x, value %d}, want {type %#x, code %#x, value %d}",
+					events[0].Type, events[0].Code, events[0].Value, evRel, relWheel, tc.delta)
+			}
+			if events[1].Type != evSyn || events[1].Code != 0 || events[1].Value != 0 {
+				t.Errorf("event 1 = {type %#x, code %#x, value %d}, want one EV_SYN sync",
+					events[1].Type, events[1].Code, events[1].Value)
+			}
+		})
+	}
+}
+
+func TestKeyboardEvents(t *testing.T) {
+	tests := []struct {
+		name string
+		call func(*VirtualKeyboard) error
+		code uint16
+		val  int32
+	}{
+		{"down A", func(k *VirtualKeyboard) error { return k.KeyDown(KEY_A) }, KEY_A, 1},
+		{"up A", func(k *VirtualKeyboard) error { return k.KeyUp(KEY_A) }, KEY_A, 0},
+		{"down shift", func(k *VirtualKeyboard) error { return k.KeyDown(KEY_LEFTSHIFT) }, KEY_LEFTSHIFT, 1},
+		{"up shift", func(k *VirtualKeyboard) error { return k.KeyUp(KEY_LEFTSHIFT) }, KEY_LEFTSHIFT, 0},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			f, path := newEventSink(t)
+			k := &VirtualKeyboard{fd: f}
+			if err := tc.call(k); err != nil {
+				t.Fatalf("call: %v", err)
+			}
+
+			events := decodeEvents(t, readEventBytes(t, path))
+			if len(events) != 2 {
+				t.Fatalf("got %d events, want 2", len(events))
+			}
+			if events[0].Type != evKey || events[0].Code != tc.code || events[0].Value != tc.val {
+				t.Errorf("event 0 = {type %#x, code %#x, value %d}, want {type %#x, code %#x, value %d}",
+					events[0].Type, events[0].Code, events[0].Value, evKey, tc.code, tc.val)
+			}
+			if events[1].Type != evSyn || events[1].Code != 0 || events[1].Value != 0 {
+				t.Errorf("event 1 = {type %#x, code %#x, value %d}, want one EV_SYN sync",
+					events[1].Type, events[1].Code, events[1].Value)
+			}
+		})
+	}
+}
+
+func TestMoveToWritesTwoAxesThenOneSync(t *testing.T) {
+	f, path := newEventSink(t)
+	m := &VirtualMouse{fd: f}
+	if err := m.MoveTo(1000, 2000); err != nil {
+		t.Fatalf("MoveTo: %v", err)
+	}
+
+	events := decodeEvents(t, readEventBytes(t, path))
+	if len(events) != 3 {
+		t.Fatalf("got %d events, want 3", len(events))
+	}
+	want := []inputEvent{
+		{Type: evAbs, Code: absX, Value: 1000},
+		{Type: evAbs, Code: absY, Value: 2000},
+		{Type: evSyn, Code: 0, Value: 0},
+	}
+	for i, w := range want {
+		if events[i] != w {
+			t.Errorf("event %d = %+v, want %+v", i, events[i], w)
+		}
+	}
+}
+
+func TestEventWritesPropagateErrors(t *testing.T) {
+	// A closed file descriptor fails every write, so each public call must
+	// return an error rather than swallow it.
+	f, _ := newEventSink(t)
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	m := &VirtualMouse{fd: f}
+	k := &VirtualKeyboard{fd: f}
+
+	calls := map[string]func() error{
+		"ButtonDown": func() error { return m.ButtonDown(BTN_LEFT) },
+		"ButtonUp":   func() error { return m.ButtonUp(BTN_LEFT) },
+		"Wheel":      func() error { return m.Wheel(1) },
+		"KeyDown":    func() error { return k.KeyDown(KEY_A) },
+		"KeyUp":      func() error { return k.KeyUp(KEY_A) },
+	}
+	for name := range calls {
+		if err := calls[name](); err == nil {
+			t.Errorf("%s on a closed file returned nil error, want the write error", name)
+		}
+	}
+}
