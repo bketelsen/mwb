@@ -118,6 +118,16 @@ func syncEvents(fd *os.File) error {
 	return writeEvent(fd, evSyn, 0, 0)
 }
 
+// writeEventAndSync writes one input event followed by an EV_SYN so the
+// kernel delivers it. It stops at the first error, so a failed event write
+// is never followed by a sync.
+func writeEventAndSync(fd *os.File, typ, code uint16, value int32) error {
+	if err := writeEvent(fd, typ, code, value); err != nil {
+		return err
+	}
+	return syncEvents(fd)
+}
+
 // VirtualMouse is a uinput device with absolute positioning, buttons, and wheel.
 type VirtualMouse struct {
 	fd *os.File
@@ -209,26 +219,17 @@ func (m *VirtualMouse) MoveTo(x, y int32) error {
 
 // ButtonDown presses a mouse button (BTN_LEFT, BTN_RIGHT, or BTN_MIDDLE).
 func (m *VirtualMouse) ButtonDown(button uint16) error {
-	if err := writeEvent(m.fd, evKey, button, 1); err != nil {
-		return err
-	}
-	return syncEvents(m.fd)
+	return writeEventAndSync(m.fd, evKey, button, 1)
 }
 
 // ButtonUp releases a mouse button (BTN_LEFT, BTN_RIGHT, or BTN_MIDDLE).
 func (m *VirtualMouse) ButtonUp(button uint16) error {
-	if err := writeEvent(m.fd, evKey, button, 0); err != nil {
-		return err
-	}
-	return syncEvents(m.fd)
+	return writeEventAndSync(m.fd, evKey, button, 0)
 }
 
 // Wheel scrolls the mouse wheel by delta units (positive = up, negative = down).
 func (m *VirtualMouse) Wheel(delta int32) error {
-	if err := writeEvent(m.fd, evRel, relWheel, delta); err != nil {
-		return err
-	}
-	return syncEvents(m.fd)
+	return writeEventAndSync(m.fd, evRel, relWheel, delta)
 }
 
 // Close destroys the virtual device and closes the file descriptor.
@@ -286,18 +287,12 @@ func CreateVirtualKeyboard(name string) (*VirtualKeyboard, error) {
 
 // KeyDown presses a key identified by its evdev keycode.
 func (k *VirtualKeyboard) KeyDown(code uint16) error {
-	if err := writeEvent(k.fd, evKey, code, 1); err != nil {
-		return err
-	}
-	return syncEvents(k.fd)
+	return writeEventAndSync(k.fd, evKey, code, 1)
 }
 
 // KeyUp releases a key identified by its evdev keycode.
 func (k *VirtualKeyboard) KeyUp(code uint16) error {
-	if err := writeEvent(k.fd, evKey, code, 0); err != nil {
-		return err
-	}
-	return syncEvents(k.fd)
+	return writeEventAndSync(k.fd, evKey, code, 0)
 }
 
 // Close destroys the virtual device and closes the file descriptor.
