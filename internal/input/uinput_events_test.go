@@ -6,13 +6,14 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"os"
 	"testing"
 )
 
-// newEventSink returns a VirtualMouse or VirtualKeyboard whose writes go to a
-// regular temporary file instead of /dev/uinput, plus the file path used to
-// read the injected bytes back.
+// newEventSink returns a regular temporary file (*os.File) that stands in
+// for /dev/uinput, plus its path (string) used to read the injected bytes
+// back.
 func newEventSink(t *testing.T) (*os.File, string) {
 	t.Helper()
 	f, err := os.CreateTemp(t.TempDir(), "uinput-events")
@@ -225,4 +226,102 @@ func TestEventWritesPropagateErrors(t *testing.T) {
 			t.Errorf("%s on a closed file returned nil error, want the write error", name)
 		}
 	}
+}
+
+// Distinct sentinel errors so a test can tell an event-write failure from a
+// sync-write failure with errors.Is.
+var (
+	errEventWrite = errors.New("event write failed")
+	errSyncWrite  = errors.New("sync write failed")
+)
+
+// failWriter is a recording io.Writer for writeEventAndSync: it records the
+// bytes of every Write attempt and fails the attempt at index failAt (0-based,
+// negative to never fail) with failErr.
+type failWriter struct {
+	attempts [][]byte
+	failAt   int
+	failErr  error
+}
+
+func (w *failWriter) Write(p []byte) (int, error) {
+	w.attempts = append(w.attempts, append([]byte(nil), p...))
+	if len(w.attempts)-1 == w.failAt {
+		return 0, w.failErr
+	}
+	return len(p), nil
+}
+
+// attemptedEvents decodes every Write attempt of w as input events, so tests
+// compare the events actually attempted, not just the final bytes.
+func attemptedEvents(t *testing.T, w *failWriter) []inputEvent {
+	t.Helper()
+	var events []inputEvent
+	for i, raw := range w.attempts {
+		attempt := decodeEvents(t, raw)
+		if len(attempt) != 1 {
+			t.Fatalf("write attempt %d is %d events, want 1", i, len(attempt))
+		}
+		events = append(events, attempt...)
+	}
+	return events
+}
+
+func TestWriteEventAndSyncFailures(t *testing.T) {
+	t.Run("event write fails", func(t *testing.T) {
+		w := &failWriter{failAt: 0, failErr: errEventWrite}
+		err := writeEventAndSync(w, evKey, BTN_LEFT, 1)
+		if !errors.Is(err, errEventWrite) {
+			t.Fatalf("error = %v, want %v", err, errEventWrite)
+		}
+		events := attemptedEvents(t, w)
+		if len(events) != 1 {
+			t.Fatalf("got %d write attempts, want 1: no EV_SYN may be attempted after a failed event write", len(events))
+		}
+		want := inputEvent{Type: evKey, Code: BTN_LEFT, Value: 1}
+		if events[0] != want {
+			t.Errorf("attempted event = %+v, want %+v", events[0], want)
+		}
+	})
+
+	t.Run("sync write fails", func(t *testing.T) {
+		w := &failWriter{failAt: 1, failErr: errSyncWrite}
+		err := writeEventAndSync(w, evRel, relWheel, 3)
+		if !errors.Is(err, errSyncWrite) {
+			t.Fatalf("error = %v, want %v", err, errSyncWrite)
+		}
+		events := attemptedEvents(t, w)
+		if len(events) != 2 {
+			t.Fatalf("got %d write attempts, want 2: the event then one EV_SYN", len(events))
+		}
+		want := []inputEvent{
+			{Type: evRel, Code: relWheel, Value: 3},
+			{Type: evSyn, Code: 0, Value: 0},
+		}
+		for i, ev := range want {
+			if events[i] != ev {
+				t.Errorf("attempted event %d = %+v, want %+v", i, events[i], ev)
+			}
+		}
+	})
+
+	t.Run("both writes succeed", func(t *testing.T) {
+		w := &failWriter{failAt: -1}
+		if err := writeEventAndSync(w, evKey, BTN_LEFT, 1); err != nil {
+			t.Fatalf("writeEventAndSync: %v", err)
+		}
+		events := attemptedEvents(t, w)
+		if len(events) != 2 {
+			t.Fatalf("got %d write attempts, want 2", len(events))
+		}
+		want := []inputEvent{
+			{Type: evKey, Code: BTN_LEFT, Value: 1},
+			{Type: evSyn, Code: 0, Value: 0},
+		}
+		for i, ev := range want {
+			if events[i] != ev {
+				t.Errorf("attempted event %d = %+v, want %+v", i, events[i], ev)
+			}
+		}
+	})
 }
