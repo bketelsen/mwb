@@ -122,6 +122,9 @@ To read the key in PowerToys Settings:
 
 Generating a new key replaces it for every machine that shares it.
 Update every connected PowerToys machine and every mwb client to the same value; a peer with a different key is rejected in the handshake.
+Generating a new key in PowerToys also clears that machine's Mouse Without Borders device layout: the saved arrangement of machines resets to the local machine alone.
+After every machine runs on the new key, the peers may need to reconnect and you may need to arrange them again; see [Refresh connections in PowerToys](#refresh-connections-in-powertoys).
+The reset happens in PowerToys when the key is generated; updating `key` in mwb's configuration does not change the layout.
 
 After you update `key`, restart mwb so it reads the new value.
 mwb uses the key it loaded at startup and does not reload its configuration during retries.
