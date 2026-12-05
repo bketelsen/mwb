@@ -5,6 +5,7 @@ package input
 import (
 	"encoding/binary"
 	"fmt"
+	"io"
 	"os"
 	"syscall"
 	"unsafe"
@@ -109,23 +110,23 @@ func ioctlPtr(fd *os.File, request uintptr, ptr unsafe.Pointer) error {
 	return nil
 }
 
-func writeEvent(fd *os.File, typ, code uint16, value int32) error {
+func writeEvent(w io.Writer, typ, code uint16, value int32) error {
 	ev := inputEvent{Type: typ, Code: code, Value: value}
-	return binary.Write(fd, binary.LittleEndian, &ev)
+	return binary.Write(w, binary.LittleEndian, &ev)
 }
 
-func syncEvents(fd *os.File) error {
-	return writeEvent(fd, evSyn, 0, 0)
+func syncEvents(w io.Writer) error {
+	return writeEvent(w, evSyn, 0, 0)
 }
 
 // writeEventAndSync writes one input event followed by an EV_SYN so the
 // kernel delivers it. It stops at the first error, so a failed event write
 // is never followed by a sync.
-func writeEventAndSync(fd *os.File, typ, code uint16, value int32) error {
-	if err := writeEvent(fd, typ, code, value); err != nil {
+func writeEventAndSync(w io.Writer, typ, code uint16, value int32) error {
+	if err := writeEvent(w, typ, code, value); err != nil {
 		return err
 	}
-	return syncEvents(fd)
+	return syncEvents(w)
 }
 
 // VirtualMouse is a uinput device with absolute positioning, buttons, and wheel.
