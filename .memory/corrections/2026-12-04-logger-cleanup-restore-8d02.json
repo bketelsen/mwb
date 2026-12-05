@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-04",
+  "scope": "internal/network",
+  "correction": "A test helper that swaps slog.Default must save and restore the legacy log.Writer() and log.Flags() as well as the prior logger, and restore the slog default first because slog.SetDefault rewrites the legacy writer and flags.",
+  "evidence": "bketelsen/mwb#38, cross-review of head b4954eb62ffe67faf0bdada246e85583281e789c; TestCaptureSlogRestoresGlobalState fails on the prior partial restore (writer and flags).",
+  "promoted_to": "internal/network/handler_test.go"
+}
