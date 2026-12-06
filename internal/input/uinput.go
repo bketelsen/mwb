@@ -207,15 +207,22 @@ func setupMouseLegacy(fd *os.File, name string) error {
 	return binary.Write(fd, binary.LittleEndian, &dev)
 }
 
+// moveTo writes the ABS_X and ABS_Y events for position (x, y) followed by
+// one EV_SYN, stopping at the first write error. MoveTo calls it with the
+// device file; tests call it with a recording writer to fail each write.
+func moveTo(w io.Writer, x, y int32) error {
+	if err := writeEvent(w, evAbs, absX, x); err != nil {
+		return err
+	}
+	if err := writeEvent(w, evAbs, absY, y); err != nil {
+		return err
+	}
+	return syncEvents(w)
+}
+
 // MoveTo moves the virtual mouse cursor to absolute position (x, y) in range 0-65535.
 func (m *VirtualMouse) MoveTo(x, y int32) error {
-	if err := writeEvent(m.fd, evAbs, absX, x); err != nil {
-		return err
-	}
-	if err := writeEvent(m.fd, evAbs, absY, y); err != nil {
-		return err
-	}
-	return syncEvents(m.fd)
+	return moveTo(m.fd, x, y)
 }
 
 // ButtonDown presses a mouse button (BTN_LEFT, BTN_RIGHT, or BTN_MIDDLE).
