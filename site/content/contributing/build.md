@@ -6,7 +6,7 @@ description: Build mwb, run contributor checks, and edit the documentation site.
 
 ## Tools and checks
 
-The source build needs Go 1.27.4 or newer (the `go` line of `go.mod`). macOS builds need CGo enabled.
+The source build needs Go 1.27.5 or newer (the `go` line of `go.mod`). macOS builds need CGo enabled.
 Use [mise](https://mise.jdx.dev) for the repository's pinned contributor tools.
 
 ```sh
