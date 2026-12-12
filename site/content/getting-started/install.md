@@ -8,7 +8,7 @@ You need a Windows machine running [PowerToys Mouse Without Borders](https://lea
 The client runs on Linux with Wayland and uinput, or on macOS with Accessibility permission.
 
 The release configuration builds Linux binaries for amd64 and arm64, and macOS binaries for arm64.
-Linux releases include deb/rpm packages. Builds from source need Go 1.27.4 or newer (the `go` line of `go.mod`); macOS builds also need CGo.
+Linux releases include deb/rpm packages. Builds from source need Go 1.27.5 or newer (the `go` line of `go.mod`); macOS builds also need CGo.
 
 ## Homebrew
 
