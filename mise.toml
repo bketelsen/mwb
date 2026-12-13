@@ -8,7 +8,7 @@ lockfile = true
 
 [tools]
 # make lint, and so make verify and make ci; the Makefile checks this release.
-golangci-lint = "2.15.0"
+golangci-lint = "2.16.0"
 # make bump: the next version from conventional commits, per .svu.yml.
 svu = "3.4.1"
 # make release-check, and so make ci; release.yml reads this pin through
