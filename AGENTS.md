@@ -78,14 +78,15 @@ Accessibility permission must be granted:
 2. Add and enable the `mwb` binary (or Terminal.app if running from terminal)
 3. Build requires CGo: `CGO_ENABLED=1 go build ./cmd/mwb`
 
-## Releases
+## Releases and dependencies
 
-- Tag format: `v<major>.<minor>.<patch>`. svu computes the next version from
-  conventional commits (`.svu.yml`: `tag.prefix: "v"`, `v0: true`).
-- `make bump` checks the svu pin, a clean `main` equal to `origin/main` and
+- **Tag format.** `vX.Y.Z`.
+- **Version rule.** `svu next` computes the next version from Conventional
+  Commits (`.svu.yml` sets `tag.prefix: "v"` and `v0: true`).
+- **Who tags.** The maintainer. Agents never tag, push tags or release.
+- **How a release starts.** `make bump` checks the svu pin, a clean `main` equal to `origin/main` and
   every `make ci` gate but `release-check` (`TAG_GATES` in the `Makefile`),
-  then tags `svu next` and pushes the tag. Only the maintainer runs it: agents
-  never tag, push a tag or publish a release. Tagging needs no GoReleaser Pro
+  then tags `svu next` and pushes the tag. Tagging needs no GoReleaser Pro
   locally: `release.yml` runs it in CI, and `ci.yml` runs `release-check` on
   every `main` push (`bump_test.go`). `make bump` checks only that `HEAD` is
   `origin/main`, not that CI passed there: confirm the CI run of that `main`
@@ -96,6 +97,11 @@ Accessibility permission must be granted:
   cask.
 - `release.yml` reads the GoReleaser pin with `make goreleaser-version`.
   Bump GoReleaser only in `mise.toml`, then run `mise lock`.
+
+- **Internal dependencies.** `go.mod` has no Frostyard or bketelsen module.
+  `.github/workflows/risk-paths.yml` pins core's reusable PR triage workflow
+  by SHA.
+- **Who uses this repository:** not stated.
 
 ## CI workflows
 
