@@ -10,7 +10,7 @@ lockfile = true
 # make lint, and so make verify and make ci; the Makefile checks this release.
 golangci-lint = "2.16.0"
 # make bump: the next version from conventional commits, per .svu.yml.
-svu = "3.4.1"
+svu = "3.4.4"
 # make release-check, and so make ci; release.yml reads this pin through
 # make goreleaser-version, so CI checks the config with the release's GoReleaser.
-"github:goreleaser/goreleaser-pro" = "2.20.2"
+"github:goreleaser/goreleaser-pro" = "2.20.6"
