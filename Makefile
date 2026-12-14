@@ -93,7 +93,7 @@ TAG_GATES := verify race build cross
 ci: $(TAG_GATES) release-check
 
 vulncheck:
-	go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+	go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
 goreleaser-version:
 	@test -n "$(GORELEASER_VERSION)" || { echo "mise.toml pins no goreleaser-pro (install with: mise install)" >&2; exit 1; }
