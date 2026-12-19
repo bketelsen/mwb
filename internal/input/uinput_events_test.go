@@ -267,6 +267,65 @@ func attemptedEvents(t *testing.T, w *failWriter) []inputEvent {
 	return events
 }
 
+func TestMoveToWriteFailures(t *testing.T) {
+	// moveTo writes ABS_X, then ABS_Y, then one EV_SYN. Each case fails one
+	// write with a sentinel error and lists the exact ordered attempts: an
+	// axis failure must stop MoveTo before any later write is attempted.
+	const x, y = 1000, 2000
+	tests := []struct {
+		name    string
+		failAt  int
+		failErr error
+		want    []inputEvent
+	}{
+		{
+			name:    "x axis write fails",
+			failAt:  0,
+			failErr: errEventWrite,
+			want: []inputEvent{
+				{Type: evAbs, Code: absX, Value: x},
+			},
+		},
+		{
+			name:    "y axis write fails",
+			failAt:  1,
+			failErr: errEventWrite,
+			want: []inputEvent{
+				{Type: evAbs, Code: absX, Value: x},
+				{Type: evAbs, Code: absY, Value: y},
+			},
+		},
+		{
+			name:    "sync write fails",
+			failAt:  2,
+			failErr: errSyncWrite,
+			want: []inputEvent{
+				{Type: evAbs, Code: absX, Value: x},
+				{Type: evAbs, Code: absY, Value: y},
+				{Type: evSyn, Code: 0, Value: 0},
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			w := &failWriter{failAt: tc.failAt, failErr: tc.failErr}
+			err := moveTo(w, x, y)
+			if !errors.Is(err, tc.failErr) {
+				t.Fatalf("error = %v, want %v", err, tc.failErr)
+			}
+			events := attemptedEvents(t, w)
+			if len(events) != len(tc.want) {
+				t.Fatalf("got %d write attempts, want %d: %+v", len(events), len(tc.want), events)
+			}
+			for i, ev := range tc.want {
+				if events[i] != ev {
+					t.Errorf("attempted event %d = %+v, want %+v", i, events[i], ev)
+				}
+			}
+		})
+	}
+}
+
 func TestWriteEventAndSyncFailures(t *testing.T) {
 	t.Run("event write fails", func(t *testing.T) {
 		w := &failWriter{failAt: 0, failErr: errEventWrite}
