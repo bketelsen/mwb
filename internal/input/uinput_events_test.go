@@ -237,17 +237,20 @@ var (
 
 // failWriter is a recording io.Writer for writeEventAndSync: it records the
 // bytes of every Write attempt and fails the attempt at index failAt (0-based,
-// negative to never fail) with failErr.
+// negative to never fail) with failErr. The failing attempt reports failN
+// bytes written: zero by default, or a positive count smaller than the
+// attempted event for a partial write.
 type failWriter struct {
 	attempts [][]byte
 	failAt   int
 	failErr  error
+	failN    int
 }
 
 func (w *failWriter) Write(p []byte) (int, error) {
 	w.attempts = append(w.attempts, append([]byte(nil), p...))
 	if len(w.attempts)-1 == w.failAt {
-		return 0, w.failErr
+		return w.failN, w.failErr
 	}
 	return len(p), nil
 }
@@ -275,9 +278,29 @@ func TestMoveToWriteFailures(t *testing.T) {
 	tests := []struct {
 		name    string
 		failAt  int
+		failN   int
 		failErr error
 		want    []inputEvent
 	}{
+		{
+			name:    "x axis write partially written",
+			failAt:  0,
+			failN:   eventSize / 2,
+			failErr: errEventWrite,
+			want: []inputEvent{
+				{Type: evAbs, Code: absX, Value: x},
+			},
+		},
+		{
+			name:    "y axis write partially written",
+			failAt:  1,
+			failN:   eventSize - 1,
+			failErr: errEventWrite,
+			want: []inputEvent{
+				{Type: evAbs, Code: absX, Value: x},
+				{Type: evAbs, Code: absY, Value: y},
+			},
+		},
 		{
 			name:    "x axis write fails",
 			failAt:  0,
@@ -308,7 +331,7 @@ func TestMoveToWriteFailures(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			w := &failWriter{failAt: tc.failAt, failErr: tc.failErr}
+			w := &failWriter{failAt: tc.failAt, failErr: tc.failErr, failN: tc.failN}
 			err := moveTo(w, x, y)
 			if !errors.Is(err, tc.failErr) {
 				t.Fatalf("error = %v, want %v", err, tc.failErr)
